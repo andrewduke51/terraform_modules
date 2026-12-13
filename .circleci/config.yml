@@ -4,26 +4,35 @@ jobs:
   tag-release:
     machine: true
     resource_class: dukesofhazards/runner
+    environment:
+      RELEASE_FINGERPRINT: &release-key "SHA256:Oyb4O4Nipvf6mS2cCvtUNgVir6Pshbcw1IR+/JnkGw0"
     steps:
       - checkout
+      - run:
+          name: Check Terraform formatting and test Proxmox plans
+          command: bash .circleci/validate.sh
       - add_ssh_keys:
           fingerprints:
-            - "SHA256:Oyb4O4Nipvf6mS2cCvtUNgVir6Pshbcw1IR+/JnkGw0"
+            - *release-key
       - run:
-          name: Configure SSH to use user key for push
+          name: Publish the version tag for the tested commit
           command: |
-            ssh-add -D
-            KEY_FILE=$(ls ~/.ssh/id_* 2>/dev/null | grep -v '\.pub' | grep -v known_hosts | grep -v authorized_keys | tail -1)
-            ssh-add "$KEY_FILE"
-      - run:
-          name: Create and push version tag
-          command: |
-            VERSION="1.4.${CIRCLE_BUILD_NUM}"
-            git config user.email "andrewnumber1@gmail.com"
-            git config user.name "andrewduke51"
-            git tag "$VERSION"
-            git push origin "$VERSION"
-            echo "Tagged release: $VERSION"
+            set -euo pipefail
+            version="2.0.${CIRCLE_BUILD_NUM}"
+            test "$(git rev-parse HEAD)" = "$CIRCLE_SHA1"
+            key=$(mktemp)
+            trap 'rm -f "$key"' EXIT
+            while IFS= read -r pub; do
+              fingerprint=$(printf '%s\n' "$pub" | ssh-keygen -lf - -E sha256 | awk '{print $2}')
+              if [ "$fingerprint" = "$RELEASE_FINGERPRINT" ]; then
+                printf '%s\n' "$pub" > "$key"
+                break
+              fi
+            done < <(ssh-add -L)
+            test -s "$key"
+            export GIT_SSH_COMMAND="ssh -o IdentitiesOnly=yes -o BatchMode=yes -i $key"
+            git push origin "$CIRCLE_SHA1:refs/tags/$version"
+            echo "Published $version"
 
 workflows:
   release:
