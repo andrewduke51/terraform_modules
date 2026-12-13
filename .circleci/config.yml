@@ -30,8 +30,8 @@ jobs:
               fi
             done < <(ssh-add -L)
             test -s "$key"
-            export GIT_SSH_COMMAND="ssh -o IdentitiesOnly=yes -o BatchMode=yes -i $key"
-            git push origin "$CIRCLE_SHA1:refs/tags/$version"
+            export GIT_SSH_COMMAND="ssh -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=.circleci/github_known_hosts -i $key"
+            git push git@github.com:andrewduke51/terraform_modules.git "$CIRCLE_SHA1:refs/tags/$version"
             echo "Published $version"
 
 workflows:
