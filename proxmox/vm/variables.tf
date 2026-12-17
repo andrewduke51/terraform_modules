@@ -70,6 +70,12 @@ variable "vms" {
     cores      = number
     memory_mib = number
     disk_gib   = number
+    cpu_type   = optional(string)
+    data_disks = optional(map(object({
+      datastore_id = string
+      size_gib     = number
+      serial       = optional(string)
+    })), {})
     ipv4 = optional(object({
       address = string
       gateway = string

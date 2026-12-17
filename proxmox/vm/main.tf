@@ -16,6 +16,7 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   cpu {
     cores = each.value.cores
+    type  = each.value.cpu_type
   }
 
   memory {
@@ -26,6 +27,16 @@ resource "proxmox_virtual_environment_vm" "this" {
     interface    = "scsi0"
     datastore_id = var.datastore_id
     size         = each.value.disk_gib
+  }
+
+  dynamic "disk" {
+    for_each = each.value.data_disks
+    content {
+      interface    = disk.key
+      datastore_id = disk.value.datastore_id
+      size         = disk.value.size_gib
+      serial       = disk.value.serial
+    }
   }
 
   network_device {
